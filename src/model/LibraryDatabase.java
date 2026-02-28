@@ -127,4 +127,14 @@ public class LibraryDatabase {
     public LibraryItem[] getFrequentCache() {
         return frequentCache;
     }
+
+    // Remove item without touching undo stack (used by UndoManager)
+    public void removeItemDirectly(String itemId) {
+        allItems.removeIf(item -> item.getItemId().equals(itemId));
+    }
+
+    public void removeUser(String userId) {
+        allUsers.removeIf(user -> user.getUserId().equals(userId));
+        System.out.println("User " + userId + " removed.");
+    }
 }

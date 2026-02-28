@@ -45,4 +45,6 @@ public class Book extends LibraryItem implements Borrowable {
     public boolean checkAvailability() {
         return isAvailable();
     }
+
+    public void setGenre(String genre) { this.genre = genre; }
 }

@@ -41,4 +41,6 @@ public class Magazine extends LibraryItem implements Borrowable {
     public boolean checkAvailability() {
         return isAvailable();
     }
+
+    public void setIssueNumber(int issueNumber) { this.issueNumber = issueNumber; }
 }

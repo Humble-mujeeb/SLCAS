@@ -41,4 +41,6 @@ public class Journal extends LibraryItem implements Borrowable {
     public boolean checkAvailability() {
         return isAvailable();
     }
+
+    public void setResearchField(String researchField) { this.researchField = researchField; }
 }

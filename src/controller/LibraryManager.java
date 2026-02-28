@@ -10,12 +10,14 @@ public class LibraryManager {
     private LibraryDatabase database;
     private SearchEngine searchEngine;
     private BorrowController borrowController;
+    private UndoManager undoManager;
 
     // Constructor - sets everything up
     public LibraryManager() {
         this.database         = new LibraryDatabase();
         this.searchEngine     = new SearchEngine();
         this.borrowController = new BorrowController(database);
+        this.undoManager = new UndoManager();
     }
 
 
@@ -26,37 +28,29 @@ public class LibraryManager {
         if (utils.FileHandler.userDataExists()) return;
 
         // ===== 5 USERS =====
-        addUser("Amara Osei",      "amara.osei@miva.edu.ng");
-        addUser("Chidi Nwosu",     "chidi.nwosu@miva.edu.ng");
-        addUser("Fatima Al-Hassan","fatima.hassan@miva.edu.ng");
-        addUser("Emeka Adeyemi",   "emeka.adeyemi@miva.edu.ng");
-        addUser("Ngozi Eze",       "ngozi.eze@miva.edu.ng");
+        database.addUser(new model.UserAccount(IDGenerator.generateUserId(), "Amara Osei",       "amara.osei@miva.edu.ng"));
+        database.addUser(new model.UserAccount(IDGenerator.generateUserId(), "Chidi Nwosu",      "chidi.nwosu@miva.edu.ng"));
+        database.addUser(new model.UserAccount(IDGenerator.generateUserId(), "Fatima Al-Hassan", "fatima.hassan@miva.edu.ng"));
+        database.addUser(new model.UserAccount(IDGenerator.generateUserId(), "Emeka Adeyemi",    "emeka.adeyemi@miva.edu.ng"));
+        database.addUser(new model.UserAccount(IDGenerator.generateUserId(), "Ngozi Eze",        "ngozi.eze@miva.edu.ng"));
 
         // ===== 10 LIBRARY ITEMS =====
 
         // Books
-        addBook("Clean Code",
-                "Robert C. Martin", 2008, "Software Engineering");
-        addBook("Introduction to Algorithms",
-                "Thomas H. Cormen",  2009, "Computer Science");
-        addBook("The Pragmatic Programmer",
-                "Andrew Hunt",       2019, "Software Engineering");
-        addBook("Artificial Intelligence: A Modern Approach",
-                "Stuart Russell",    2020, "Artificial Intelligence");
-        addBook("Database System Concepts",
-                "Abraham Silberschatz", 2019, "Database Systems");
+        database.addItem(new Book(IDGenerator.generateBookId(),     "Clean Code",                                "Robert C. Martin",     2008, "Software Engineering"));
+        database.addItem(new Book(IDGenerator.generateBookId(),     "Introduction to Algorithms",                "Thomas H. Cormen",     2009, "Computer Science"));
+        database.addItem(new Book(IDGenerator.generateBookId(),     "The Pragmatic Programmer",                  "Andrew Hunt",          2019, "Software Engineering"));
+        database.addItem(new Book(IDGenerator.generateBookId(),     "Artificial Intelligence: A Modern Approach","Stuart Russell",       2020, "Artificial Intelligence"));
+        database.addItem(new Book(IDGenerator.generateBookId(),     "Database System Concepts",                  "Abraham Silberschatz", 2019, "Database Systems"));
 
         // Magazines
-        addMagazine("IEEE Spectrum",         "IEEE",         2024, 101);
-        addMagazine("Technology Review",     "MIT Press",    2024, 88);
+        database.addItem(new Magazine(IDGenerator.generateMagazineId(), "IEEE Spectrum",     "IEEE",      2024, 101));
+        database.addItem(new Magazine(IDGenerator.generateMagazineId(), "Technology Review", "MIT Press", 2024, 88));
 
         // Journals
-        addJournal("Journal of Computer Science",
-                "ACM",             2023, "Computer Science");
-        addJournal("Nature Machine Intelligence",
-                "Springer Nature", 2023, "Artificial Intelligence");
-        addJournal("ACM Computing Surveys",
-                "ACM",             2022, "Computing");
+        database.addItem(new Journal(IDGenerator.generateJournalId(),   "Journal of Computer Science",  "ACM",             2023, "Computer Science"));
+        database.addItem(new Journal(IDGenerator.generateJournalId(),   "Nature Machine Intelligence",  "Springer Nature", 2023, "Artificial Intelligence"));
+        database.addItem(new Journal(IDGenerator.generateJournalId(),   "ACM Computing Surveys",        "ACM",             2022, "Computing"));
     }
 
     // ==================== GETTERS ====================
@@ -65,24 +59,35 @@ public class LibraryManager {
     public SearchEngine getSearchEngine()         { return searchEngine; }
     public BorrowController getBorrowController() { return borrowController; }
 
+    public String undo() {
+        return undoManager.undo(database);
+    }
+
+    public UndoManager getUndoManager() {
+        return undoManager;
+    }
+
     // ==================== ADD ITEMS ====================
 
     public void addBook(String title, String author, int year, String genre) {
         String id = IDGenerator.generateBookId();
         Book book = new Book(id, title, author, year, genre);
         database.addItem(book);
+        undoManager.recordAdd(book); // record for undo
     }
 
     public void addMagazine(String title, String author, int year, int issueNumber) {
         String id = IDGenerator.generateMagazineId();
         Magazine magazine = new Magazine(id, title, author, year, issueNumber);
         database.addItem(magazine);
+        undoManager.recordAdd(magazine); // record for undo
     }
 
     public void addJournal(String title, String author, int year, String researchField) {
         String id = IDGenerator.generateJournalId();
         Journal journal = new Journal(id, title, author, year, researchField);
         database.addItem(journal);
+        undoManager.recordAdd(journal); // record for undo
     }
 
     // ==================== ADD USERS ====================
@@ -146,6 +151,10 @@ public class LibraryManager {
     // ==================== ADMIN ====================
 
     public void removeItem(String itemId) {
+        LibraryItem item = borrowController.findItemById(itemId);
+        if (item != null) {
+            undoManager.recordDelete(item); // record for undo
+        }
         database.removeItem(itemId);
     }
 
@@ -198,5 +207,39 @@ public class LibraryManager {
         System.out.println("Books: "     + books);
         System.out.println("Magazines: " + magazines);
         System.out.println("Journals: "  + journals);
+    }
+    public void editItem(String itemId, String title, String author, int year, String extra) {
+        LibraryItem item = borrowController.findItemById(itemId);
+        if (item == null) return;
+
+        // Save old values BEFORE changing anything
+        String oldTitle  = item.getTitle();
+        String oldAuthor = item.getAuthor();
+        int    oldYear   = item.getYear();
+        String oldExtra  = "";
+        if (item instanceof Book)     oldExtra = ((Book) item).getGenre();
+        else if (item instanceof Magazine) oldExtra = String.valueOf(((Magazine) item).getIssueNumber());
+        else if (item instanceof Journal)  oldExtra = ((Journal) item).getResearchField();
+
+        undoManager.recordEdit(item, oldTitle, oldAuthor, oldYear, oldExtra);
+
+        // Now apply new values
+        item.setTitle(title);
+        item.setAuthor(author);
+        item.setYear(year);
+        if (item instanceof Book)          ((Book) item).setGenre(extra);
+        else if (item instanceof Magazine) {
+            try { ((Magazine) item).setIssueNumber(Integer.parseInt(extra)); }
+            catch (NumberFormatException ignored) {}
+        }
+        else if (item instanceof Journal)  ((Journal) item).setResearchField(extra);
+    }
+
+    public void removeUser(String userId) {
+        model.UserAccount user = database.findUserById(userId);
+        if (user != null) {
+            undoManager.recordDeleteUser(user);
+        }
+        database.removeUser(userId);
     }
 }

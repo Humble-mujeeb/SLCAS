@@ -240,12 +240,31 @@ public class SearchSortPanel extends JPanel {
         String sortBy    = (String) sortByBox.getSelectedItem();
         String algorithm = (String) sortAlgorithmBox.getSelectedItem();
         List<LibraryItem> sorted;
+        controller.SearchEngine se = manager.getSearchEngine();
+        List<LibraryItem> all = manager.getDatabase().getAllItems();
 
-        switch (sortBy) {
-            case "Title":  sorted = manager.sortByTitle();  break;
-            case "Author": sorted = manager.sortByAuthor(); break;
-            case "Year":   sorted = manager.sortByYear();   break;
-            default:       sorted = manager.getDatabase().getAllItems();
+        switch (algorithm) {
+            case "Selection Sort":
+                switch (sortBy) {
+                    case "Title":  sorted = se.selectionSortByTitle(all);  break;
+                    case "Author": sorted = se.selectionSortByAuthor(all); break;
+                    default:       sorted = se.selectionSortByYear(all);   break;
+                }
+                break;
+            case "Insertion Sort":
+                switch (sortBy) {
+                    case "Title":  sorted = se.insertionSortByTitle(all);  break;
+                    case "Author": sorted = se.insertionSortByAuthor(all); break;
+                    default:       sorted = se.insertionSortByYear(all);   break;
+                }
+                break;
+            default: // Merge Sort
+                switch (sortBy) {
+                    case "Title":  sorted = se.mergeSortByTitle(all);  break;
+                    case "Author": sorted = se.mergeSortByAuthor(all); break;
+                    default:       sorted = se.mergeSortByYear(all);   break;
+                }
+                break;
         }
 
         refreshTable(sorted);

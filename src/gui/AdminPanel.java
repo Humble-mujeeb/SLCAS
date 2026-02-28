@@ -27,6 +27,7 @@ public class AdminPanel extends JPanel {
         adminTabs.addTab("Add Items",  setupAddItemsTab());
         adminTabs.addTab("Add Users",  setupAddUsersTab());
         adminTabs.addTab("View Users",  setupViewUsersTab());
+        adminTabs.addTab("Edit Items", setupEditItemTab());
         adminTabs.addTab("Manage Items", setupManageTab());
         add(adminTabs, BorderLayout.CENTER);
     }
@@ -153,80 +154,118 @@ public class AdminPanel extends JPanel {
         gbc.fill    = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
 
-        // Delete item
-        gbc.gridx = 0; gbc.gridy = 0;
-        panel.add(new JLabel("Item ID to Delete:"), gbc);
+        // Instructions
+        gbc.gridx = 0; gbc.gridy = 0; gbc.gridwidth = 2;
+        JLabel instructions = new JLabel("Enter an Item ID (e.g. BK001) or User ID (e.g. USR001) to delete.");
+        instructions.setFont(new Font("Arial", Font.ITALIC, 12));
+        instructions.setForeground(new Color(80, 80, 80));
+        panel.add(instructions, gbc);
+
+        // ID field
+        gbc.gridwidth = 1;
+        gbc.gridx = 0; gbc.gridy = 1;
+        panel.add(new JLabel("Item or User ID:"), gbc);
         gbc.gridx = 1;
         JTextField deleteField = new JTextField();
-        deleteField.setToolTipText("Enter Item ID to delete e.g. BK001");
+        deleteField.setToolTipText("Enter Item ID e.g. BK001 or User ID e.g. USR001");
         panel.add(deleteField, gbc);
 
-        gbc.gridx = 0; gbc.gridy = 1; gbc.gridwidth = 2;
-        JButton deleteBtn = new JButton("Delete Item");
+        // Delete button
+        gbc.gridx = 0; gbc.gridy = 2; gbc.gridwidth = 2;
+        JButton deleteBtn = new JButton("Delete Item or User");
         deleteBtn.setBackground(new Color(180, 30, 30));
         deleteBtn.setForeground(Color.WHITE);
         deleteBtn.setFont(new Font("Arial", Font.BOLD, 13));
         deleteBtn.addActionListener(e -> {
-            String itemId = deleteField.getText().trim();
-            if (itemId.isEmpty()) {
+            String id = deleteField.getText().trim();
+            if (id.isEmpty()) {
                 JOptionPane.showMessageDialog(this,
-                        "Please enter an Item ID.",
-                        "Missing Input",
-                        JOptionPane.WARNING_MESSAGE);
+                        "Please enter an Item ID or User ID.",
+                        "Missing Input", JOptionPane.WARNING_MESSAGE);
                 return;
             }
-            int confirm = JOptionPane.showConfirmDialog(this,
-                    "Are you sure you want to delete item: " + itemId + "?",
-                    "Confirm Delete",
-                    JOptionPane.YES_NO_OPTION);
-            if (confirm == JOptionPane.YES_OPTION) {
-                manager.removeItem(itemId);
-                deleteField.setText("");
-                mainWindow.setStatus("Item " + itemId + " deleted.");
-                JOptionPane.showMessageDialog(this,
-                        "Item deleted successfully.",
-                        "Deleted",
-                        JOptionPane.INFORMATION_MESSAGE);
+
+            // Try item first
+            model.LibraryItem item = manager.getBorrowController().findItemById(id);
+            if (item != null) {
+                int confirm = JOptionPane.showConfirmDialog(this,
+                        "Delete item: '" + item.getTitle() + "'?",
+                        "Confirm Delete", JOptionPane.YES_NO_OPTION);
+                if (confirm == JOptionPane.YES_OPTION) {
+                    manager.removeItem(id);
+                    deleteField.setText("");
+                    mainWindow.setStatus("Item '" + item.getTitle() + "' deleted.");
+                    JOptionPane.showMessageDialog(this,
+                            "Item deleted! Click 'Undo Last Action' to restore it.",
+                            "Deleted", JOptionPane.INFORMATION_MESSAGE);
+                }
+                return;
             }
+
+            // Try user
+            model.UserAccount user = manager.getDatabase().findUserById(id);
+            if (user != null) {
+                if (user.getBorrowCount() > 0) {
+                    JOptionPane.showMessageDialog(this,
+                            "Cannot delete " + user.getName() +
+                                    " — they still have borrowed items!\n" +
+                                    "Please return all items first.",
+                            "Cannot Delete", JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
+                int confirm = JOptionPane.showConfirmDialog(this,
+                        "Delete user: '" + user.getName() + "'?",
+                        "Confirm Delete", JOptionPane.YES_NO_OPTION);
+                if (confirm == JOptionPane.YES_OPTION) {
+                    manager.removeUser(id);
+                    deleteField.setText("");
+                    mainWindow.setStatus("User '" + user.getName() + "' deleted.");
+                    JOptionPane.showMessageDialog(this,
+                            "User deleted! Click 'Undo Last Action' to restore them.",
+                            "Deleted", JOptionPane.INFORMATION_MESSAGE);
+                }
+                return;
+            }
+
+            // Neither found
+            JOptionPane.showMessageDialog(this,
+                    "No item or user found with ID: " + id,
+                    "Not Found", JOptionPane.ERROR_MESSAGE);
         });
         panel.add(deleteBtn, gbc);
 
         // Undo button
-        gbc.gridy = 2;
-        JButton undoBtn = new JButton("Undo Last Deletion");
+        gbc.gridy = 3;
+        JButton undoBtn = new JButton("Undo Last Action");
         undoBtn.setBackground(new Color(40, 120, 40));
         undoBtn.setForeground(Color.WHITE);
         undoBtn.setFont(new Font("Arial", Font.BOLD, 13));
         undoBtn.addActionListener(e -> {
-            manager.undoLastRemoval();
-            mainWindow.setStatus("Last deletion undone.");
+            String result = manager.undo();
+            mainWindow.setStatus(result);
             JOptionPane.showMessageDialog(this,
-                    "Last deleted item has been restored.",
-                    "Undo Successful",
-                    JOptionPane.INFORMATION_MESSAGE);
+                    result, "Undo", JOptionPane.INFORMATION_MESSAGE);
         });
         panel.add(undoBtn, gbc);
 
-        // Save data button
-        gbc.gridy = 3;
+        // Save button
+        gbc.gridy = 4;
         JButton saveBtn = new JButton("Save All Data");
         saveBtn.setBackground(new Color(13, 43, 91));
         saveBtn.setForeground(Color.WHITE);
         saveBtn.setFont(new Font("Arial", Font.BOLD, 13));
         saveBtn.addActionListener(e -> {
-            FileHandler.saveItems(manager.getDatabase().getAllItems());
-            FileHandler.saveUsers(manager.getDatabase().getAllUsers());
+            utils.FileHandler.saveItems(manager.getDatabase().getAllItems());
+            utils.FileHandler.saveUsers(manager.getDatabase().getAllUsers());
             mainWindow.setStatus("Data saved successfully.");
             JOptionPane.showMessageDialog(this,
                     "All data saved successfully!",
-                    "Saved",
-                    JOptionPane.INFORMATION_MESSAGE);
+                    "Saved", JOptionPane.INFORMATION_MESSAGE);
         });
         panel.add(saveBtn, gbc);
 
         return panel;
     }
-
 
     // ==================== HANDLERS ====================
 
@@ -385,6 +424,185 @@ public class AdminPanel extends JPanel {
         panel.add(topBar, BorderLayout.NORTH);
         panel.add(new JScrollPane(userTable), BorderLayout.CENTER);
         panel.add(totalLabel, BorderLayout.SOUTH);
+
+        return panel;
+    }
+    // ==================== EDIT ITEM TAB ====================
+
+    private JPanel setupEditItemTab() {
+        JPanel panel = new JPanel(new GridBagLayout());
+        panel.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets  = new Insets(8, 8, 8, 8);
+        gbc.fill    = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+
+        // Instructions label
+        gbc.gridx = 0; gbc.gridy = 0; gbc.gridwidth = 2;
+        JLabel instructions = new JLabel("Enter Item ID to load it, then edit the fields and click Save.");
+        instructions.setFont(new Font("Arial", Font.ITALIC, 12));
+        instructions.setForeground(new Color(80, 80, 80));
+        panel.add(instructions, gbc);
+
+        // Item ID field + Load button
+        gbc.gridwidth = 1;
+        gbc.gridx = 0; gbc.gridy = 1;
+        panel.add(new JLabel("Item ID:"), gbc);
+        gbc.gridx = 1;
+        JTextField itemIdField = new JTextField();
+        itemIdField.setToolTipText("Enter Item ID e.g. BK001");
+        panel.add(itemIdField, gbc);
+
+        gbc.gridx = 0; gbc.gridy = 2; gbc.gridwidth = 2;
+        JButton loadBtn = new JButton("Load Item");
+        loadBtn.setBackground(new Color(80, 80, 160));
+        loadBtn.setForeground(Color.WHITE);
+        loadBtn.setFont(new Font("Arial", Font.BOLD, 13));
+        panel.add(loadBtn, gbc);
+
+        // Divider
+        gbc.gridy = 3;
+        panel.add(new JSeparator(), gbc);
+
+        // Editable fields
+        gbc.gridwidth = 1;
+        gbc.gridx = 0; gbc.gridy = 4;
+        panel.add(new JLabel("Title:"), gbc);
+        gbc.gridx = 1;
+        JTextField titleField = new JTextField();
+        titleField.setEnabled(false);
+        panel.add(titleField, gbc);
+
+        gbc.gridx = 0; gbc.gridy = 5;
+        panel.add(new JLabel("Author:"), gbc);
+        gbc.gridx = 1;
+        JTextField authorField = new JTextField();
+        authorField.setEnabled(false);
+        panel.add(authorField, gbc);
+
+        gbc.gridx = 0; gbc.gridy = 6;
+        panel.add(new JLabel("Year:"), gbc);
+        gbc.gridx = 1;
+        JTextField yearField = new JTextField();
+        yearField.setEnabled(false);
+        panel.add(yearField, gbc);
+
+        gbc.gridx = 0; gbc.gridy = 7;
+        JLabel extraLabel = new JLabel("Extra:");
+        panel.add(extraLabel, gbc);
+        gbc.gridx = 1;
+        JTextField extraField = new JTextField();
+        extraField.setEnabled(false);
+        panel.add(extraField, gbc);
+
+        // Status label
+        gbc.gridx = 0; gbc.gridy = 8; gbc.gridwidth = 2;
+        JLabel statusLabel = new JLabel(" ");
+        statusLabel.setFont(new Font("Arial", Font.ITALIC, 12));
+        statusLabel.setForeground(new Color(13, 43, 91));
+        panel.add(statusLabel, gbc);
+
+        // Save button
+        gbc.gridy = 9;
+        JButton saveBtn = new JButton("Save Changes");
+        saveBtn.setBackground(new Color(13, 43, 91));
+        saveBtn.setForeground(Color.WHITE);
+        saveBtn.setFont(new Font("Arial", Font.BOLD, 13));
+        saveBtn.setEnabled(false);
+        panel.add(saveBtn, gbc);
+
+        // ---- LOAD BUTTON ACTION ----
+        loadBtn.addActionListener(e -> {
+            String itemId = itemIdField.getText().trim();
+            if (itemId.isEmpty()) {
+                JOptionPane.showMessageDialog(this,
+                        "Please enter an Item ID.",
+                        "Missing Input", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
+            model.LibraryItem item = manager.getBorrowController().findItemById(itemId);
+            if (item == null) {
+                JOptionPane.showMessageDialog(this,
+                        "No item found with ID: " + itemId,
+                        "Not Found", JOptionPane.ERROR_MESSAGE);
+                statusLabel.setText("Item not found.");
+                return;
+            }
+
+            // Populate fields
+            titleField.setText(item.getTitle());
+            authorField.setText(item.getAuthor());
+            yearField.setText(String.valueOf(item.getYear()));
+
+            // Set correct extra label and value
+            if (item instanceof model.Book) {
+                extraLabel.setText("Genre:");
+                extraField.setText(((model.Book) item).getGenre());
+            } else if (item instanceof model.Magazine) {
+                extraLabel.setText("Issue Number:");
+                extraField.setText(String.valueOf(((model.Magazine) item).getIssueNumber()));
+            } else if (item instanceof model.Journal) {
+                extraLabel.setText("Research Field:");
+                extraField.setText(((model.Journal) item).getResearchField());
+            }
+
+            // Enable fields
+            titleField.setEnabled(true);
+            authorField.setEnabled(true);
+            yearField.setEnabled(true);
+            extraField.setEnabled(true);
+            saveBtn.setEnabled(true);
+            statusLabel.setText("Loaded: " + item.getTitle() + " — make your changes and click Save.");
+        });
+
+        // ---- SAVE BUTTON ACTION ----
+        saveBtn.addActionListener(e -> {
+            String itemId = itemIdField.getText().trim();
+            model.LibraryItem item = manager.getBorrowController().findItemById(itemId);
+            if (item == null) return;
+
+            String newTitle  = titleField.getText().trim();
+            String newAuthor = authorField.getText().trim();
+            String newExtra  = extraField.getText().trim();
+            String yearTxt   = yearField.getText().trim();
+
+            // Validation
+            if (newTitle.isEmpty() || newAuthor.isEmpty() ||
+                    yearTxt.isEmpty() || newExtra.isEmpty()) {
+                JOptionPane.showMessageDialog(this,
+                        "Please fill in all fields.",
+                        "Missing Information", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
+            int newYear;
+            try {
+                newYear = Integer.parseInt(yearTxt);
+            } catch (NumberFormatException ex) {
+                JOptionPane.showMessageDialog(this,
+                        "Year must be a number e.g. 2023",
+                        "Invalid Year", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
+            // Apply changes using setters
+            manager.editItem(itemId, newTitle, newAuthor, newYear, newExtra);
+
+            statusLabel.setText("Saved successfully!");
+            mainWindow.setStatus("Item " + itemId + " updated.");
+            JOptionPane.showMessageDialog(this,
+                    "Item updated successfully!",
+                    "Saved", JOptionPane.INFORMATION_MESSAGE);
+
+            // Disable fields again
+            titleField.setEnabled(false);
+            authorField.setEnabled(false);
+            yearField.setEnabled(false);
+            extraField.setEnabled(false);
+            saveBtn.setEnabled(false);
+            itemIdField.setText("");
+        });
 
         return panel;
     }

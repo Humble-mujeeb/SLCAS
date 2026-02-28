@@ -27,6 +27,9 @@ public abstract class LibraryItem {
 
     // Setters - ways to CHANGE the private fields from outside
     public void setAvailable(boolean available) { this.isAvailable = available; }
+    public void setTitle(String title)   { this.title = title; }
+    public void setAuthor(String author) { this.author = author; }
+    public void setYear(int year)        { this.year = year; }
 
     // Abstract method - every subclass MUST implement this
     // (like a required method in Python's ABC)

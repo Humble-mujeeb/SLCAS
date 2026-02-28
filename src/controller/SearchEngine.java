@@ -151,4 +151,123 @@ public class SearchEngine {
 
         return result;
     }
+    // ==================== EXTRA SORT METHODS ====================
+
+    // Selection Sort by Author
+    public List<LibraryItem> selectionSortByAuthor(List<LibraryItem> items) {
+        List<LibraryItem> list = new ArrayList<>(items);
+        int n = list.size();
+        for (int i = 0; i < n - 1; i++) {
+            int minIndex = i;
+            for (int j = i + 1; j < n; j++) {
+                if (list.get(j).getAuthor()
+                        .compareToIgnoreCase(list.get(minIndex).getAuthor()) < 0) {
+                    minIndex = j;
+                }
+            }
+            LibraryItem temp = list.get(minIndex);
+            list.set(minIndex, list.get(i));
+            list.set(i, temp);
+        }
+        return list;
+    }
+
+    // Selection Sort by Year
+    public List<LibraryItem> selectionSortByYear(List<LibraryItem> items) {
+        List<LibraryItem> list = new ArrayList<>(items);
+        int n = list.size();
+        for (int i = 0; i < n - 1; i++) {
+            int minIndex = i;
+            for (int j = i + 1; j < n; j++) {
+                if (list.get(j).getYear() < list.get(minIndex).getYear()) {
+                    minIndex = j;
+                }
+            }
+            LibraryItem temp = list.get(minIndex);
+            list.set(minIndex, list.get(i));
+            list.set(i, temp);
+        }
+        return list;
+    }
+
+    // Insertion Sort by Title
+    public List<LibraryItem> insertionSortByTitle(List<LibraryItem> items) {
+        List<LibraryItem> list = new ArrayList<>(items);
+        int n = list.size();
+        for (int i = 1; i < n; i++) {
+            LibraryItem key = list.get(i);
+            int j = i - 1;
+            while (j >= 0 && list.get(j).getTitle()
+                    .compareToIgnoreCase(key.getTitle()) > 0) {
+                list.set(j + 1, list.get(j));
+                j--;
+            }
+            list.set(j + 1, key);
+        }
+        return list;
+    }
+
+    // Insertion Sort by Year
+    public List<LibraryItem> insertionSortByYear(List<LibraryItem> items) {
+        List<LibraryItem> list = new ArrayList<>(items);
+        int n = list.size();
+        for (int i = 1; i < n; i++) {
+            LibraryItem key = list.get(i);
+            int j = i - 1;
+            while (j >= 0 && list.get(j).getYear() > key.getYear()) {
+                list.set(j + 1, list.get(j));
+                j--;
+            }
+            list.set(j + 1, key);
+        }
+        return list;
+    }
+
+    // Merge Sort by Title
+    public List<LibraryItem> mergeSortByTitle(List<LibraryItem> items) {
+        if (items.size() <= 1) return items;
+        int mid = items.size() / 2;
+        List<LibraryItem> left  = mergeSortByTitle(new ArrayList<>(items.subList(0, mid)));
+        List<LibraryItem> right = mergeSortByTitle(new ArrayList<>(items.subList(mid, items.size())));
+        return mergeByTitle(left, right);
+    }
+
+    private List<LibraryItem> mergeByTitle(List<LibraryItem> left, List<LibraryItem> right) {
+        List<LibraryItem> result = new ArrayList<>();
+        int i = 0, j = 0;
+        while (i < left.size() && j < right.size()) {
+            if (left.get(i).getTitle().compareToIgnoreCase(right.get(j).getTitle()) <= 0) {
+                result.add(left.get(i++));
+            } else {
+                result.add(right.get(j++));
+            }
+        }
+        while (i < left.size())  result.add(left.get(i++));
+        while (j < right.size()) result.add(right.get(j++));
+        return result;
+    }
+
+    // Merge Sort by Author
+    public List<LibraryItem> mergeSortByAuthor(List<LibraryItem> items) {
+        if (items.size() <= 1) return items;
+        int mid = items.size() / 2;
+        List<LibraryItem> left  = mergeSortByAuthor(new ArrayList<>(items.subList(0, mid)));
+        List<LibraryItem> right = mergeSortByAuthor(new ArrayList<>(items.subList(mid, items.size())));
+        return mergeByAuthor(left, right);
+    }
+
+    private List<LibraryItem> mergeByAuthor(List<LibraryItem> left, List<LibraryItem> right) {
+        List<LibraryItem> result = new ArrayList<>();
+        int i = 0, j = 0;
+        while (i < left.size() && j < right.size()) {
+            if (left.get(i).getAuthor().compareToIgnoreCase(right.get(j).getAuthor()) <= 0) {
+                result.add(left.get(i++));
+            } else {
+                result.add(right.get(j++));
+            }
+        }
+        while (i < left.size())  result.add(left.get(i++));
+        while (j < right.size()) result.add(right.get(j++));
+        return result;
+    }
 }
