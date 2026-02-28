@@ -6,45 +6,67 @@ import java.util.List;
 import java.util.Queue;
 import java.util.Stack;
 
+/**
+ * LibraryDatabase is the central data store for the entire system.
+ * It holds all items, users, and manages the key data structures required
+ * by the project brief:
+ *
+ *  - ArrayList  : stores all library items and users
+ *  - Queue      : reservation/waitlist when an item is unavailable
+ *  - Stack      : legacy undo support for item removal
+ *  - Array      : fixed-size cache of the 5 most recently accessed items
+ */
 public class LibraryDatabase {
 
-    // --- Main Storage ---
-    private List<LibraryItem> allItems;        // ArrayList storing every item
-    private List<UserAccount> allUsers;        // ArrayList storing every user
+    // ==================== DATA STRUCTURES ====================
 
-    // --- Queue: Reservation/Waitlist ---
-    private Queue<String> reservationQueue;    // stores userIds waiting for an item
+    // ArrayList - dynamic list, grows as items/users are added
+    private List<LibraryItem> allItems;
+    private List<UserAccount> allUsers;
 
-    // --- Stack: Undo last admin action ---
-    private Stack<LibraryItem> undoStack;      // stores recently deleted items
+    // Queue (LinkedList) - FIFO structure for reservation waitlist
+    // First user to join the queue is first to receive the item when returned
+    private Queue<String> reservationQueue;
 
-    // --- Array: Fixed-size cache for most accessed items ---
+    // Stack - LIFO structure for legacy undo (kept for reference)
+    // Most recent deletion is on top and restored first
+    private Stack<LibraryItem> undoStack;
+
+    // Array - fixed-size cache storing the 5 most recently borrowed items
+    // New items are inserted at the front; older items shift right and fall off
     private LibraryItem[] frequentCache;
-    private static final int CACHE_SIZE = 5;
+    private static final int CACHE_SIZE = 5; // maximum cache capacity
 
-    // Constructor
+    /**
+     * Constructor - initialises all data structures.
+     */
     public LibraryDatabase() {
         allItems         = new ArrayList<>();
         allUsers         = new ArrayList<>();
-        reservationQueue = new LinkedList<>();
+        reservationQueue = new LinkedList<>(); // LinkedList implements Queue
         undoStack        = new Stack<>();
         frequentCache    = new LibraryItem[CACHE_SIZE];
     }
 
     // ==================== ITEM METHODS ====================
 
-    // Add a new item to the library
+    /**
+     * Adds a new library item to the main ArrayList.
+     */
     public void addItem(LibraryItem item) {
         allItems.add(item);
         System.out.println("Added: " + item.getTitle());
     }
 
-    // Remove an item (and save to undo stack)
+    /**
+     * Removes an item by ID and pushes it onto the legacy undo stack.
+     * Used by the old undo system - the new UndoManager handles this differently.
+     */
     public void removeItem(String itemId) {
         for (int i = 0; i < allItems.size(); i++) {
             if (allItems.get(i).getItemId().equals(itemId)) {
                 LibraryItem removed = allItems.remove(i);
-                undoStack.push(removed);  // save for undo
+                undoStack.push(removed); // save to stack for possible undo
                 System.out.println("Removed: " + removed.getTitle());
                 return;
             }
@@ -52,7 +74,18 @@ public class LibraryDatabase {
         System.out.println("Item not found.");
     }
 
-    // Undo last removal
+    /**
+     * Removes an item directly without touching the undo stack.
+     * Used by UndoManager when undoing an ADD action (we don't want to double-record).
+     */
+    public void removeItemDirectly(String itemId) {
+        allItems.removeIf(item -> item.getItemId().equals(itemId));
+    }
+
+    /**
+     * Legacy undo - pops the last deleted item off the stack and restores it.
+     * Replaced by UndoManager but kept for compatibility.
+     */
     public void undoLastRemoval() {
         if (!undoStack.isEmpty()) {
             LibraryItem restored = undoStack.pop();
@@ -63,20 +96,27 @@ public class LibraryDatabase {
         }
     }
 
-    // Get all items
+    /**
+     * Returns the full list of all library items.
+     */
     public List<LibraryItem> getAllItems() {
         return allItems;
     }
 
     // ==================== USER METHODS ====================
 
-    // Add a new user
+    /**
+     * Adds a new user to the system.
+     */
     public void addUser(UserAccount user) {
         allUsers.add(user);
         System.out.println("User added: " + user.getName());
     }
 
-    // Find user by ID
+    /**
+     * Searches for a user by their ID.
+     * Returns the UserAccount if found, or null if not.
+     */
     public UserAccount findUserById(String userId) {
         for (UserAccount user : allUsers) {
             if (user.getUserId().equals(userId)) {
@@ -86,55 +126,75 @@ public class LibraryDatabase {
         return null; // not found
     }
 
-    // Get all users
+    /**
+     * Returns the full list of all registered users.
+     */
     public List<UserAccount> getAllUsers() {
         return allUsers;
     }
 
+    /**
+     * Removes a user from the system by their ID.
+     */
+    public void removeUser(String userId) {
+        allUsers.removeIf(user -> user.getUserId().equals(userId));
+        System.out.println("User " + userId + " removed.");
+    }
+
     // ==================== QUEUE METHODS ====================
 
-    // Add user to reservation queue
+    /**
+     * Adds a user to the reservation queue (waitlist) for an item.
+     * Uses Queue's add() method - new entries go to the back (FIFO).
+     */
     public void addToReservationQueue(String userId) {
         reservationQueue.add(userId);
         System.out.println("User " + userId + " added to waitlist.");
     }
 
-    // Get next user in queue
+    /**
+     * Removes and returns the next user in the queue (the one waiting longest).
+     * Uses Queue's poll() method - returns null if queue is empty.
+     */
     public String getNextInQueue() {
         if (!reservationQueue.isEmpty()) {
-            return reservationQueue.poll(); // removes and returns front
+            return reservationQueue.poll(); // removes and returns the front
         }
         return null;
     }
 
-    // View queue without removing
+    /**
+     * Returns the reservation queue without removing anything.
+     * Used for display and reporting.
+     */
     public Queue<String> getReservationQueue() {
         return reservationQueue;
     }
 
     // ==================== CACHE METHODS ====================
 
-    // Add item to frequent access cache
+    /**
+     * Updates the frequently accessed items cache (array-based).
+     * When an item is borrowed, it gets added to the front of the array.
+     * All existing entries shift right by one position.
+     * The oldest entry (index 4) gets pushed off and lost.
+     *
+     * This is an array-based shift operation — demonstrates use of arrays.
+     */
     public void updateCache(LibraryItem item) {
-        // Shift everything right, add new item at front
+        // Shift all items one position to the right
         for (int i = CACHE_SIZE - 1; i > 0; i--) {
             frequentCache[i] = frequentCache[i - 1];
         }
+        // Place the newest item at the front
         frequentCache[0] = item;
     }
 
-    // Get the cache
+    /**
+     * Returns the fixed-size cache array of recently accessed items.
+     * Some entries may be null if fewer than 5 items have been borrowed.
+     */
     public LibraryItem[] getFrequentCache() {
         return frequentCache;
-    }
-
-    // Remove item without touching undo stack (used by UndoManager)
-    public void removeItemDirectly(String itemId) {
-        allItems.removeIf(item -> item.getItemId().equals(itemId));
-    }
-
-    public void removeUser(String userId) {
-        allUsers.removeIf(user -> user.getUserId().equals(userId));
-        System.out.println("User " + userId + " removed.");
     }
 }

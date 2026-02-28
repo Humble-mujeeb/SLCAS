@@ -9,58 +9,84 @@ import java.awt.*;
 import java.util.List;
 import java.util.ArrayList;
 
+/**
+ * SearchSortPanel provides the Search and Sort interface.
+ * It contains two control bars stacked vertically at the top,
+ * and a results table below showing matching or sorted items.
+ *
+ * SEARCH options (5 algorithms):
+ *  - Title (Linear)    — partial keyword match, scans all items
+ *  - Author (Linear)   — partial keyword match by author
+ *  - Type (Linear)     — filters by Book / Magazine / Journal
+ *  - Title (Binary)    — exact title match, list sorted first automatically
+ *  - Title (Recursive) — recursive keyword match
+ *
+ * SORT options (3 algorithms × 3 fields = 9 combinations):
+ *  - Selection Sort / Insertion Sort / Merge Sort
+ *  - By Title / Author / Year
+ */
 public class SearchSortPanel extends JPanel {
 
     private LibraryManager manager;
     private MainWindow mainWindow;
-    private JTextField searchField;
-    private JComboBox<String> searchTypeBox;
-    private JComboBox<String> sortAlgorithmBox;
-    private JComboBox<String> sortByBox;
+
+    // Search bar components
+    private JTextField searchField;        // keyword input
+    private JComboBox<String> searchTypeBox; // which algorithm to use
+
+    // Sort bar components
+    private JComboBox<String> sortAlgorithmBox; // Selection / Insertion / Merge
+    private JComboBox<String> sortByBox;         // Title / Author / Year
+
+    // Results table
     private JTable resultTable;
     private DefaultTableModel tableModel;
-    private JLabel resultLabel;
+    private JLabel resultLabel; // shows "Results: X"
 
+    /**
+     * Constructor - builds the panel with search bar, sort bar, and results table.
+     */
     public SearchSortPanel(LibraryManager manager, MainWindow mainWindow) {
         this.manager    = manager;
         this.mainWindow = mainWindow;
         setLayout(new BorderLayout(10, 10));
         setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
-        // Top panel holds both search and sort bars
+        // Stack search bar and sort bar vertically at the top
         JPanel topPanel = new JPanel(new GridLayout(2, 1, 5, 5));
         topPanel.add(buildSearchBar());
         topPanel.add(buildSortBar());
 
         add(topPanel, BorderLayout.NORTH);
         setupTable();
-        refreshTable(manager.getDatabase().getAllItems());
+        refreshTable(manager.getDatabase().getAllItems()); // show all items on load
     }
 
     // ==================== SEARCH BAR ====================
 
+    /**
+     * Builds the search controls:
+     * Keyword field, Search By dropdown (algorithm), Search button, Show All button.
+     */
     private JPanel buildSearchBar() {
         JPanel searchPanel = new JPanel(new GridBagLayout());
         searchPanel.setBorder(BorderFactory.createTitledBorder("Search Items"));
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.insets = new Insets(6, 6, 6, 6);
-        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.fill   = GridBagConstraints.HORIZONTAL;
 
-        // Keyword label
         gbc.gridx = 0; gbc.gridy = 0; gbc.weightx = 0;
         searchPanel.add(new JLabel("Keyword:"), gbc);
 
-        // Keyword field
         gbc.gridx = 1; gbc.weightx = 1.0;
         searchField = new JTextField(20);
         searchField.setToolTipText("Enter search keyword");
         searchPanel.add(searchField, gbc);
 
-        // Search By label
         gbc.gridx = 2; gbc.weightx = 0;
         searchPanel.add(new JLabel("Search By:"), gbc);
 
-        // Search type dropdown
+        // Dropdown showing all 5 search algorithm options
         gbc.gridx = 3;
         searchTypeBox = new JComboBox<>(new String[]{
                 "Title (Linear)",
@@ -71,17 +97,17 @@ public class SearchSortPanel extends JPanel {
         });
         searchPanel.add(searchTypeBox, gbc);
 
-        // Search button
+        // Search button - runs handleSearch()
         gbc.gridx = 4;
         JButton searchBtn = new JButton("Search");
         searchBtn.setBackground(new Color(13, 43, 91));
         searchBtn.setForeground(Color.WHITE);
         searchBtn.setFont(new Font("Arial", Font.BOLD, 13));
-        searchBtn.setMnemonic('S');
+        searchBtn.setMnemonic('S'); // Alt+S keyboard shortcut
         searchBtn.addActionListener(e -> handleSearch());
         searchPanel.add(searchBtn, gbc);
 
-        // Show All button
+        // Show All button - resets results to full list
         gbc.gridx = 5;
         JButton showAllBtn = new JButton("Show All");
         showAllBtn.addActionListener(e -> {
@@ -95,27 +121,29 @@ public class SearchSortPanel extends JPanel {
 
     // ==================== SORT BAR ====================
 
+    /**
+     * Builds the sort controls:
+     * Sort By dropdown (field), Algorithm dropdown, Sort button, Reset button.
+     */
     private JPanel buildSortBar() {
         JPanel sortPanel = new JPanel(new GridBagLayout());
         sortPanel.setBorder(BorderFactory.createTitledBorder("Sort Items"));
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.insets = new Insets(6, 6, 6, 6);
-        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.fill   = GridBagConstraints.HORIZONTAL;
 
-        // Sort By label
         gbc.gridx = 0; gbc.gridy = 0; gbc.weightx = 0;
         sortPanel.add(new JLabel("Sort By:"), gbc);
 
-        // Sort by dropdown
+        // Field to sort by
         gbc.gridx = 1;
         sortByBox = new JComboBox<>(new String[]{"Title", "Author", "Year"});
         sortPanel.add(sortByBox, gbc);
 
-        // Algorithm label
         gbc.gridx = 2;
         sortPanel.add(new JLabel("Algorithm:"), gbc);
 
-        // Algorithm dropdown
+        // Sort algorithm to use
         gbc.gridx = 3;
         sortAlgorithmBox = new JComboBox<>(new String[]{
                 "Selection Sort",
@@ -124,17 +152,17 @@ public class SearchSortPanel extends JPanel {
         });
         sortPanel.add(sortAlgorithmBox, gbc);
 
-        // Sort button
+        // Sort button - runs handleSort()
         gbc.gridx = 4;
         JButton sortBtn = new JButton("Sort");
         sortBtn.setBackground(new Color(13, 43, 91));
         sortBtn.setForeground(Color.WHITE);
         sortBtn.setFont(new Font("Arial", Font.BOLD, 13));
-        sortBtn.setMnemonic('O');
+        sortBtn.setMnemonic('O'); // Alt+O keyboard shortcut
         sortBtn.addActionListener(e -> handleSort());
         sortPanel.add(sortBtn, gbc);
 
-        // Reset button
+        // Reset button - restores original unsorted order
         gbc.gridx = 5;
         JButton resetBtn = new JButton("Reset");
         resetBtn.addActionListener(e -> {
@@ -148,6 +176,10 @@ public class SearchSortPanel extends JPanel {
 
     // ==================== TABLE ====================
 
+    /**
+     * Builds the results table shown below the search/sort bars.
+     * Read-only with alternating row colours.
+     */
     private void setupTable() {
         JPanel tablePanel = new JPanel(new BorderLayout());
         tablePanel.setBorder(BorderFactory.createTitledBorder("Results"));
@@ -165,7 +197,7 @@ public class SearchSortPanel extends JPanel {
         resultTable.getTableHeader().setBackground(new Color(13, 43, 91));
         resultTable.getTableHeader().setForeground(Color.WHITE);
 
-        // Alternate row colors
+        // Alternating row colours
         resultTable.setDefaultRenderer(Object.class, new javax.swing.table.DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value,
@@ -190,36 +222,43 @@ public class SearchSortPanel extends JPanel {
 
     // ==================== SEARCH HANDLER ====================
 
+    /**
+     * Called when the Search button is clicked.
+     * Reads the keyword and selected algorithm, calls the appropriate
+     * search method on LibraryManager, and shows results in the table.
+     */
     private void handleSearch() {
         String keyword = searchField.getText().trim();
 
         if (keyword.isEmpty()) {
             JOptionPane.showMessageDialog(this,
                     "Please enter a search keyword.",
-                    "Missing Input",
-                    JOptionPane.WARNING_MESSAGE);
+                    "Missing Input", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
-        String selectedSearch = (String) searchTypeBox.getSelectedItem();
+        String selectedSearch     = (String) searchTypeBox.getSelectedItem();
         List<LibraryItem> results = new ArrayList<>();
 
+        // Route to the correct search algorithm based on dropdown selection
         switch (selectedSearch) {
             case "Title (Linear)":
-                results = manager.searchByTitle(keyword);
+                results = manager.searchByTitle(keyword);   // linear, partial match
                 break;
             case "Author (Linear)":
-                results = manager.searchByAuthor(keyword);
+                results = manager.searchByAuthor(keyword);  // linear, partial match
                 break;
             case "Type (Linear)":
-                results = manager.searchByType(keyword);
+                results = manager.searchByType(keyword);    // linear, exact type match
                 break;
             case "Title (Binary)":
+                // Binary search returns a single item (exact match required)
+                // LibraryManager sorts the list automatically before searching
                 LibraryItem found = manager.binarySearchByTitle(keyword);
                 if (found != null) results.add(found);
                 break;
             case "Title (Recursive)":
-                results = manager.recursiveSearch(keyword);
+                results = manager.recursiveSearch(keyword); // recursive, partial match
                 break;
         }
 
@@ -229,20 +268,30 @@ public class SearchSortPanel extends JPanel {
         if (results.isEmpty()) {
             JOptionPane.showMessageDialog(this,
                     "No items found for: " + keyword,
-                    "No Results",
-                    JOptionPane.INFORMATION_MESSAGE);
+                    "No Results", JOptionPane.INFORMATION_MESSAGE);
         }
     }
 
     // ==================== SORT HANDLER ====================
 
+    /**
+     * Called when the Sort button is clicked.
+     * Combines the selected algorithm (Selection/Insertion/Merge)
+     * and the selected field (Title/Author/Year) to pick the right method
+     * from SearchEngine via LibraryManager.
+     *
+     * 9 total combinations: 3 algorithms × 3 fields.
+     */
     private void handleSort() {
         String sortBy    = (String) sortByBox.getSelectedItem();
         String algorithm = (String) sortAlgorithmBox.getSelectedItem();
-        List<LibraryItem> sorted;
-        controller.SearchEngine se = manager.getSearchEngine();
-        List<LibraryItem> all = manager.getDatabase().getAllItems();
 
+        controller.SearchEngine se   = manager.getSearchEngine();
+        List<LibraryItem> all        = manager.getDatabase().getAllItems();
+        List<LibraryItem> sorted;
+
+        // Outer switch: which algorithm
+        // Inner switch: which field to sort by
         switch (algorithm) {
             case "Selection Sort":
                 switch (sortBy) {
@@ -273,8 +322,12 @@ public class SearchSortPanel extends JPanel {
 
     // ==================== REFRESH TABLE ====================
 
+    /**
+     * Clears the results table and repopulates it with the given list of items.
+     * Used by both search and sort handlers to display their results.
+     */
     public void refreshTable(List<LibraryItem> items) {
-        tableModel.setRowCount(0);
+        tableModel.setRowCount(0); // clear existing rows
         for (LibraryItem item : items) {
             tableModel.addRow(new Object[]{
                     item.getItemId(),
