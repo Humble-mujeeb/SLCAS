@@ -37,7 +37,7 @@ public class MainWindow extends JFrame {
         FileHandler.loadItems(manager.getDatabase());
         FileHandler.loadUsers(manager.getDatabase());
 
-        // Load sample data only if the database is still empty after loading
+        // Load sample data only if only the line below is active.
         manager.loadSampleData();
 
         setupWindow();       // configure the JFrame itself

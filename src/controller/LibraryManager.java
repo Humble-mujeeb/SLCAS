@@ -283,4 +283,10 @@ public class LibraryManager {
         System.out.println("Magazines: " + countByCategory(items, "Magazine", 0));
         System.out.println("Journals: "  + countByCategory(items, "Journal", 0));
     }
+    public void editUser(String userId, String name, String email) {
+        model.UserAccount user = database.findUserById(userId);
+        if (user == null) return;
+        user.setName(name);
+        user.setEmail(email);
+    }
 }

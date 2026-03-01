@@ -44,7 +44,7 @@ public class AdminPanel extends JPanel {
         adminTabs.addTab("Add Items",    setupAddItemsTab());
         adminTabs.addTab("Add Users",    setupAddUsersTab());
         adminTabs.addTab("View Users",   setupViewUsersTab());
-        adminTabs.addTab("Edit Items",   setupEditItemTab());
+        adminTabs.addTab("Edit",   setupEditItemTab());
         adminTabs.addTab("Manage Items", setupManageTab());
         add(adminTabs, BorderLayout.CENTER);
     }
@@ -269,71 +269,96 @@ public class AdminPanel extends JPanel {
 
         // Instructions
         gbc.gridx = 0; gbc.gridy = 0; gbc.gridwidth = 2;
-        JLabel instructions = new JLabel("Enter Item ID to load it, then edit the fields and click Save.");
+        JLabel instructions = new JLabel("Enter an Item ID (e.g. BK001) or User ID (e.g. USR001) then click Load.");
         instructions.setFont(new Font("Arial", Font.ITALIC, 12));
         instructions.setForeground(new Color(80, 80, 80));
         panel.add(instructions, gbc);
 
-        // Item ID input + Load button
+        // ID field + Load button
         gbc.gridwidth = 1;
         gbc.gridx = 0; gbc.gridy = 1;
-        panel.add(new JLabel("Item ID:"), gbc);
+        panel.add(new JLabel("Item or User ID:"), gbc);
         gbc.gridx = 1;
-        JTextField itemIdField = new JTextField();
-        itemIdField.setToolTipText("Enter Item ID e.g. BK001");
-        panel.add(itemIdField, gbc);
+        JTextField idField = new JTextField();
+        idField.setToolTipText("Enter Item ID e.g. BK001 or User ID e.g. USR001");
+        panel.add(idField, gbc);
 
         gbc.gridx = 0; gbc.gridy = 2; gbc.gridwidth = 2;
-        JButton loadBtn = new JButton("Load Item");
+        JButton loadBtn = new JButton("Load");
         loadBtn.setBackground(new Color(80, 80, 160));
         loadBtn.setForeground(Color.WHITE);
         loadBtn.setFont(new Font("Arial", Font.BOLD, 13));
         panel.add(loadBtn, gbc);
 
-        // Separator line between ID input and editable fields
+        // Separator
         gbc.gridy = 3;
         panel.add(new JSeparator(), gbc);
 
-        // Editable fields (disabled until an item is loaded)
+        // ---- ITEM FIELDS ----
         gbc.gridwidth = 1;
         gbc.gridx = 0; gbc.gridy = 4;
-        panel.add(new JLabel("Title:"), gbc);
+        JLabel titleLbl = new JLabel("Title:");
+        panel.add(titleLbl, gbc);
         gbc.gridx = 1;
         JTextField titleField = new JTextField();
-        titleField.setEnabled(false); // disabled until item loaded
+        titleField.setEnabled(false);
         panel.add(titleField, gbc);
 
         gbc.gridx = 0; gbc.gridy = 5;
-        panel.add(new JLabel("Author:"), gbc);
+        JLabel authorLbl = new JLabel("Author:");
+        panel.add(authorLbl, gbc);
         gbc.gridx = 1;
         JTextField authorField = new JTextField();
         authorField.setEnabled(false);
         panel.add(authorField, gbc);
 
         gbc.gridx = 0; gbc.gridy = 6;
-        panel.add(new JLabel("Year:"), gbc);
+        JLabel yearLbl = new JLabel("Year:");
+        panel.add(yearLbl, gbc);
         gbc.gridx = 1;
         JTextField yearField = new JTextField();
         yearField.setEnabled(false);
         panel.add(yearField, gbc);
 
-        // Dynamic extra field label (Genre / Issue Number / Research Field)
         gbc.gridx = 0; gbc.gridy = 7;
-        JLabel extraLabel = new JLabel("Extra:");
-        panel.add(extraLabel, gbc);
+        JLabel extraLbl = new JLabel("Genre:");
+        panel.add(extraLbl, gbc);
         gbc.gridx = 1;
         JTextField extraField = new JTextField();
         extraField.setEnabled(false);
         panel.add(extraField, gbc);
 
-        // Status message shown below the fields
+        // ---- USER FIELDS ----
+        gbc.gridx = 0; gbc.gridy = 4;
+        JLabel nameLbl = new JLabel("Name:");
+        panel.add(nameLbl, gbc);
+        gbc.gridx = 1;
+        JTextField nameField = new JTextField();
+        nameField.setEnabled(false);
+        panel.add(nameField, gbc);
+
+        gbc.gridx = 0; gbc.gridy = 5;
+        JLabel emailLbl = new JLabel("Email:");
+        panel.add(emailLbl, gbc);
+        gbc.gridx = 1;
+        JTextField emailField = new JTextField();
+        emailField.setEnabled(false);
+        panel.add(emailField, gbc);
+
+        // Hide user fields initially
+        nameLbl.setVisible(false);
+        nameField.setVisible(false);
+        emailLbl.setVisible(false);
+        emailField.setVisible(false);
+
+        // Status label
         gbc.gridx = 0; gbc.gridy = 8; gbc.gridwidth = 2;
         JLabel statusLabel = new JLabel(" ");
         statusLabel.setFont(new Font("Arial", Font.ITALIC, 12));
         statusLabel.setForeground(new Color(13, 43, 91));
         panel.add(statusLabel, gbc);
 
-        // Save button (disabled until item loaded)
+        // Save button
         gbc.gridy = 9;
         JButton saveBtn = new JButton("Save Changes");
         saveBtn.setBackground(new Color(13, 43, 91));
@@ -342,94 +367,154 @@ public class AdminPanel extends JPanel {
         saveBtn.setEnabled(false);
         panel.add(saveBtn, gbc);
 
+        // Track what was loaded: "item" or "user"
+        final String[] loadedType = {""};
+
         // ---- LOAD BUTTON ACTION ----
         loadBtn.addActionListener(e -> {
-            String itemId = itemIdField.getText().trim();
-            if (itemId.isEmpty()) {
+            String id = idField.getText().trim();
+            if (id.isEmpty()) {
                 JOptionPane.showMessageDialog(this,
-                        "Please enter an Item ID.", "Missing Input", JOptionPane.WARNING_MESSAGE);
+                        "Please enter an Item ID or User ID.",
+                        "Missing Input", JOptionPane.WARNING_MESSAGE);
                 return;
             }
 
-            // Look up the item in the database
-            model.LibraryItem item = manager.getBorrowController().findItemById(itemId);
-            if (item == null) {
-                JOptionPane.showMessageDialog(this,
-                        "No item found with ID: " + itemId, "Not Found", JOptionPane.ERROR_MESSAGE);
-                statusLabel.setText("Item not found.");
+            // Try item first
+            model.LibraryItem item = manager.getBorrowController().findItemById(id);
+            if (item != null) {
+                loadedType[0] = "item";
+
+                // Show item fields, hide user fields
+                titleLbl.setVisible(true);  titleField.setVisible(true);
+                authorLbl.setVisible(true); authorField.setVisible(true);
+                yearLbl.setVisible(true);   yearField.setVisible(true);
+                extraLbl.setVisible(true);  extraField.setVisible(true);
+                nameLbl.setVisible(false);  nameField.setVisible(false);
+                emailLbl.setVisible(false); emailField.setVisible(false);
+
+                // Populate item fields
+                titleField.setText(item.getTitle());
+                authorField.setText(item.getAuthor());
+                yearField.setText(String.valueOf(item.getYear()));
+
+                if (item instanceof model.Book) {
+                    extraLbl.setText("Genre:");
+                    extraField.setText(((model.Book) item).getGenre());
+                } else if (item instanceof model.Magazine) {
+                    extraLbl.setText("Issue Number:");
+                    extraField.setText(String.valueOf(((model.Magazine) item).getIssueNumber()));
+                } else if (item instanceof model.Journal) {
+                    extraLbl.setText("Research Field:");
+                    extraField.setText(((model.Journal) item).getResearchField());
+                }
+
+                titleField.setEnabled(true); authorField.setEnabled(true);
+                yearField.setEnabled(true);  extraField.setEnabled(true);
+                saveBtn.setEnabled(true);
+                statusLabel.setText("Loaded item: " + item.getTitle() + " — edit and click Save.");
                 return;
             }
 
-            // Populate all fields with the item's current values
-            titleField.setText(item.getTitle());
-            authorField.setText(item.getAuthor());
-            yearField.setText(String.valueOf(item.getYear()));
+            // Try user
+            model.UserAccount user = manager.getDatabase().findUserById(id);
+            if (user != null) {
+                loadedType[0] = "user";
 
-            // Set the extra field label and value based on item type
-            if (item instanceof model.Book) {
-                extraLabel.setText("Genre:");
-                extraField.setText(((model.Book) item).getGenre());
-            } else if (item instanceof model.Magazine) {
-                extraLabel.setText("Issue Number:");
-                extraField.setText(String.valueOf(((model.Magazine) item).getIssueNumber()));
-            } else if (item instanceof model.Journal) {
-                extraLabel.setText("Research Field:");
-                extraField.setText(((model.Journal) item).getResearchField());
+                // Show user fields, hide item fields
+                titleLbl.setVisible(false);  titleField.setVisible(false);
+                authorLbl.setVisible(false); authorField.setVisible(false);
+                yearLbl.setVisible(false);   yearField.setVisible(false);
+                extraLbl.setVisible(false);  extraField.setVisible(false);
+                nameLbl.setVisible(true);    nameField.setVisible(true);
+                emailLbl.setVisible(true);   emailField.setVisible(true);
+
+                // Populate user fields
+                nameField.setText(user.getName());
+                emailField.setText(user.getEmail());
+
+                nameField.setEnabled(true);
+                emailField.setEnabled(true);
+                saveBtn.setEnabled(true);
+                statusLabel.setText("Loaded user: " + user.getName() + " — edit and click Save.");
+                return;
             }
 
-            // Enable editing now that item is loaded
-            titleField.setEnabled(true);
-            authorField.setEnabled(true);
-            yearField.setEnabled(true);
-            extraField.setEnabled(true);
-            saveBtn.setEnabled(true);
-            statusLabel.setText("Loaded: " + item.getTitle() + " — make your changes and click Save.");
+            // Neither found
+            JOptionPane.showMessageDialog(this,
+                    "No item or user found with ID: " + id,
+                    "Not Found", JOptionPane.ERROR_MESSAGE);
         });
 
         // ---- SAVE BUTTON ACTION ----
         saveBtn.addActionListener(e -> {
-            String itemId = itemIdField.getText().trim();
-            model.LibraryItem item = manager.getBorrowController().findItemById(itemId);
-            if (item == null) return;
+            String id = idField.getText().trim();
 
-            // Read the new values from the fields
-            String newTitle  = titleField.getText().trim();
-            String newAuthor = authorField.getText().trim();
-            String newExtra  = extraField.getText().trim();
-            String yearTxt   = yearField.getText().trim();
+            if (loadedType[0].equals("item")) {
+                model.LibraryItem item = manager.getBorrowController().findItemById(id);
+                if (item == null) return;
 
-            // Validate all fields are filled
-            if (newTitle.isEmpty() || newAuthor.isEmpty() || yearTxt.isEmpty() || newExtra.isEmpty()) {
+                String newTitle  = titleField.getText().trim();
+                String newAuthor = authorField.getText().trim();
+                String newExtra  = extraField.getText().trim();
+                String yearTxt   = yearField.getText().trim();
+
+                if (newTitle.isEmpty() || newAuthor.isEmpty() ||
+                        yearTxt.isEmpty() || newExtra.isEmpty()) {
+                    JOptionPane.showMessageDialog(this,
+                            "Please fill in all fields.",
+                            "Missing Information", JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
+
+                int newYear;
+                try {
+                    newYear = Integer.parseInt(yearTxt);
+                } catch (NumberFormatException ex) {
+                    JOptionPane.showMessageDialog(this,
+                            "Year must be a number e.g. 2023",
+                            "Invalid Year", JOptionPane.ERROR_MESSAGE);
+                    return;
+                }
+
+                manager.editItem(id, newTitle, newAuthor, newYear, newExtra);
+                statusLabel.setText("Item saved successfully!");
+                mainWindow.setStatus("Item " + id + " updated.");
                 JOptionPane.showMessageDialog(this,
-                        "Please fill in all fields.", "Missing Information", JOptionPane.WARNING_MESSAGE);
-                return;
+                        "Item updated successfully!", "Saved", JOptionPane.INFORMATION_MESSAGE);
+
+            } else if (loadedType[0].equals("user")) {
+                String newName  = nameField.getText().trim();
+                String newEmail = emailField.getText().trim();
+
+                if (newName.isEmpty() || newEmail.isEmpty()) {
+                    JOptionPane.showMessageDialog(this,
+                            "Please fill in all fields.",
+                            "Missing Information", JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
+
+                if (!newEmail.contains("@")) {
+                    JOptionPane.showMessageDialog(this,
+                            "Please enter a valid email address.",
+                            "Invalid Email", JOptionPane.ERROR_MESSAGE);
+                    return;
+                }
+
+                manager.editUser(id, newName, newEmail);
+                statusLabel.setText("User saved successfully!");
+                mainWindow.setStatus("User " + id + " updated.");
+                JOptionPane.showMessageDialog(this,
+                        "User updated successfully!", "Saved", JOptionPane.INFORMATION_MESSAGE);
             }
 
-            // Validate year is a number
-            int newYear;
-            try {
-                newYear = Integer.parseInt(yearTxt);
-            } catch (NumberFormatException ex) {
-                JOptionPane.showMessageDialog(this,
-                        "Year must be a number e.g. 2023", "Invalid Year", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-
-            // Apply changes via LibraryManager (which also records for undo)
-            manager.editItem(itemId, newTitle, newAuthor, newYear, newExtra);
-
-            statusLabel.setText("Saved successfully!");
-            mainWindow.setStatus("Item " + itemId + " updated.");
-            JOptionPane.showMessageDialog(this,
-                    "Item updated successfully!", "Saved", JOptionPane.INFORMATION_MESSAGE);
-
-            // Disable fields again after saving
-            titleField.setEnabled(false);
-            authorField.setEnabled(false);
-            yearField.setEnabled(false);
-            extraField.setEnabled(false);
+            // Reset the form
+            titleField.setEnabled(false);  authorField.setEnabled(false);
+            yearField.setEnabled(false);   extraField.setEnabled(false);
+            nameField.setEnabled(false);   emailField.setEnabled(false);
             saveBtn.setEnabled(false);
-            itemIdField.setText("");
+            idField.setText("");
+            loadedType[0] = "";
         });
 
         return panel;

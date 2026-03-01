@@ -77,4 +77,6 @@ public class UserAccount {
     public String toString() {
         return "User: " + name + " (ID: " + userId + ") | Currently borrowed: " + getBorrowCount();
     }
+    public void setName(String name)   { this.name = name; }
+    public void setEmail(String email) { this.email = email; }
 }
